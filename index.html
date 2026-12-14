@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1150">
+  <title>Confianza Ciega · Quiniela</title>
+  <meta name="description" content="La peña de la quiniela Confianza Ciega: jornada, aciertos en directo, premios y clasificaciones.">
+  <meta name="theme-color" content="#0B2119">
+
+  <!-- Icono de la pestaña y del móvil («Añadir a pantalla de inicio») -->
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Confianza Ciega">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- Vista previa al compartir el enlace por WhatsApp -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Confianza Ciega · en el comité">
+  <meta property="og:description" content="Quiniela de la peña: aciertos en directo, premios y clasificaciones.">
+  <meta property="og:url" content="https://confianzaciega.github.io/">
+  <meta property="og:image" content="https://confianzaciega.github.io/vista-previa.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #0B2119; overflow: hidden; }
+    /* La web de Apps Script ocupa toda la pantalla */
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .5s ease; }
+    #app.lista { opacity: 1; }
+    /* Pantalla de carga mientras Google despierta el script */
+    #cargando { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #F2EEDF; font-family: Georgia, "Times New Roman", serif; text-align: center; }
+    #cargando .conf { font: 300 30px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .5em; margin-left: .5em; }
+    #cargando .ciega { color: #E8C66A; font-size: 220px; font-weight: 700; margin: 18px 0 34px;
+      text-shadow: 0 0 24px #E8C66A55; animation: enfoca 1.6s ease-in-out infinite alternate; }
+    #cargando .sub { font: 500 24px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .35em; color: #E8C66A; }
+    @keyframes enfoca { from { filter: blur(7px); } to { filter: blur(0); } }
+    @media (prefers-reduced-motion: reduce) { #cargando .ciega { animation: none; } }
+  </style>
+</head>
+<body>
+  <div id="cargando" aria-live="polite">
+    <div class="conf">CONFIANZA</div>
+    <div class="ciega">CIEGA</div>
+    <div class="sub">CARGANDO LA JORNADA…</div>
+  </div>
+
+  <iframe id="app" title="Confianza Ciega"
+          src="https://script.google.com/macros/s/AKfycbxV7fZOvRIOhOexjjoCPv6pKmlzm0MMdBPeQYBqRuTNaIto2i4wYKiIb_9SiGe1yLh5/exec"
+          allow="clipboard-write; fullscreen"
+          onload="this.classList.add('lista')"></iframe>
+</body>
+</html>
