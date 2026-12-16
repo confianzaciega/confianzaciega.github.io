@@ -72,6 +72,21 @@
       font: 800 30px "Helvetica Neue", Arial, sans-serif; flex: none; }
     #cerrar-instalar { background: none; border: 0; color: #9FB8AB; font-size: 44px; padding: 0 0 0 6px; flex: none; }
     @keyframes sube { from { transform: translateY(140%); } to { transform: none; } }
+
+    /* Aviso «Activa los avisos» (solo en la app instalada) */
+    #avisos { position: fixed; left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 20; display: none;
+      background: #0F241B; border: 1.5px solid #E8C66A; border-radius: 18px; padding: 14px; box-shadow: 0 16px 40px #000c;
+      color: #F2EEDF; font: 400 14px/1.4 "Helvetica Neue", Arial, sans-serif; }
+    #avisos.visible { display: block; animation: sube .45s cubic-bezier(.2,.9,.3,1.1); }
+    #avisos .cab { display: flex; gap: 12px; align-items: flex-start; }
+    #avisos .campana { font-size: 28px; line-height: 1; }
+    #avisos .txt { flex: 1; }
+    #avisos b { display: block; color: #E8C66A; font-size: 16px; margin-bottom: 3px; }
+    #avisos-cerrar { background: none; border: 0; color: #9FB8AB; font-size: 22px; padding: 0 2px; }
+    #avisos-boton { display: block; width: 100%; margin-top: 12px; background: #21B66F; color: #0B1F17; border: 0; border-radius: 12px;
+      padding: 12px; font: 800 16px "Helvetica Neue", Arial, sans-serif; }
+    #avisos-boton.secundario { background: #1A3B2C; color: #F2EEDF; border: 1px solid #2C4A3B; }
+    #avisos-boton[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -82,9 +97,20 @@
   </div>
 
   <iframe id="app" title="Confianza Ciega"
-          src="https://script.google.com/macros/s/AKfycbxV7fZOvRIOhOexjjoCPv6pKmlzm0MMdBPeQYBqRuTNaIto2i4wYKiIb_9SiGe1yLh5/exec"
           allow="clipboard-write; fullscreen"
           onload="this.classList.add('lista')"></iframe>
+  <script>
+    // La web de Google. A la app le pasamos la pestaña que hay que abrir (al tocar un aviso)
+    // y que va dentro de la app instalada (para enseñar el botón de avisos).
+    (function() {
+      var WEB = "https://script.google.com/macros/s/AKfycbxV7fZOvRIOhOexjjoCPv6pKmlzm0MMdBPeQYBqRuTNaIto2i4wYKiIb_9SiGe1yLh5/exec";
+      var extra = [];
+      var vista = (location.search.match(/[?&]vista=([a-z]+)/) || [])[1];
+      if (vista) extra.push("vista=" + vista);
+      if (document.documentElement.className.indexOf("modo-app") !== -1) extra.push("pwa=1");
+      document.getElementById("app").src = WEB + (extra.length ? "?" + extra.join("&") : "");
+    })();
+  </script>
 
   <div id="instalar" role="dialog" aria-label="Instalar la app">
     <img src="icono-192.png" alt="">
@@ -95,6 +121,18 @@
     </div>
     <button type="button" id="boton-instalar">Instalar</button>
     <button type="button" id="cerrar-instalar" aria-label="Cerrar">✕</button>
+  </div>
+
+  <div id="avisos" role="dialog" aria-label="Avisos de la peña">
+    <div class="cab">
+      <span class="campana">🔔</span>
+      <div class="txt">
+        <b id="avisos-titulo">Activa los avisos de la peña</b>
+        <span id="avisos-texto">Te avisamos al terminar cada partido de la quiniela y por la noche con el resumen.</span>
+      </div>
+      <button type="button" id="avisos-cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <button type="button" id="avisos-boton">Activar avisos</button>
   </div>
 
   <script>
@@ -133,6 +171,107 @@
         try { localStorage.setItem("cc_app_oculta", String(Date.now())); } catch (e) {}
       });
       window.addEventListener("appinstalled", function() { aviso.classList.remove("visible"); });
+    })();
+  </script>
+
+  <!-- ===================== AVISOS (OneSignal) ===================== -->
+  <script>
+    // Pega aquí el «App ID» de OneSignal (no es secreto). Mientras ponga PEGA_AQUI, no se enseñan los avisos.
+    var ONESIGNAL_APP_ID = "27144f61-bad9-45d6-83f8-ff345202e471";
+    var ONESIGNAL_SAFARI_ID = "web.onesignal.auto.48e79a0f-c6ba-48bf-ae98-32501b011889";
+
+    (function() {
+      var caja = document.getElementById("avisos");
+      var boton = document.getElementById("avisos-boton");
+      var titulo = document.getElementById("avisos-titulo");
+      var texto = document.getElementById("avisos-texto");
+      var enApp = document.documentElement.className.indexOf("modo-app") !== -1;
+      var sePuede = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+      var configurado = ONESIGNAL_APP_ID.indexOf("PEGA_AQUI") !== 0;
+      var os = null;
+
+      if (!configurado || !enApp) return;
+
+      if (sePuede) {
+        var sdk = document.createElement("script");
+        sdk.src = "https:\/\/cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+        sdk.defer = true;
+        document.head.appendChild(sdk);
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        window.OneSignalDeferred.push(function(OneSignal) {
+          return OneSignal.init({
+            appId: ONESIGNAL_APP_ID,
+            safari_web_id: ONESIGNAL_SAFARI_ID,
+            serviceWorkerPath: "push/onesignal/OneSignalSDKWorker.js",
+            serviceWorkerParam: { scope: "/push/onesignal/" }
+          }).then(function() {
+            os = OneSignal;
+            // La primera vez, a los pocos segundos, se ofrece activarlos
+            if (Notification.permission === "default" && !oculto()) setTimeout(function() { mostrar(); }, 6000);
+          });
+        });
+      }
+
+      function oculto() {
+        try { return Date.now() - Number(localStorage.getItem("cc_avisos_oculto") || 0) < 14 * 24 * 3600 * 1000; } catch (e) { return false; }
+      }
+      function activos() {
+        return !!(os && Notification.permission === "granted" && os.User.PushSubscription.optedIn);
+      }
+
+      function pintar() {
+        boton.hidden = false;
+        boton.classList.remove("secundario");
+        if (!sePuede) {
+          titulo.textContent = "Avisos de la peña";
+          texto.textContent = "En iPhone, los avisos funcionan con la app añadida a la pantalla de inicio (iOS 16.4 o posterior).";
+          boton.hidden = true;
+        } else if (Notification.permission === "denied") {
+          titulo.textContent = "Avisos bloqueados";
+          texto.textContent = "Los tienes desactivados en el móvil. Actívalos en Ajustes → Notificaciones → Conf. Ciega.";
+          boton.hidden = true;
+        } else if (activos()) {
+          titulo.textContent = "Avisos activados ✓";
+          texto.textContent = "Te llegará cada resultado final de la quiniela y el resumen de la noche.";
+          boton.textContent = "Desactivar avisos";
+          boton.classList.add("secundario");
+        } else {
+          titulo.textContent = "Activa los avisos de la peña";
+          texto.textContent = "Te avisamos al terminar cada partido de la quiniela y por la noche con el resumen.";
+          boton.textContent = "Activar avisos";
+        }
+      }
+
+      function mostrar() { pintar(); caja.classList.add("visible"); }
+      function cerrar() { caja.classList.remove("visible"); }
+
+      boton.addEventListener("click", function() {
+        if (!os) { texto.textContent = "Cargando… vuelve a pulsar en un momento."; return; }
+        if (activos()) {
+          os.User.PushSubscription.optOut();
+          setTimeout(function() { pintar(); }, 400);
+          return;
+        }
+        boton.textContent = "Un momento…";
+        // El permiso se pide directamente al pulsar (el iPhone lo exige así)
+        var pedir = Notification.permission === "granted" ? Promise.resolve() : Notification.requestPermission();
+        Promise.resolve(pedir).then(function() {
+          if (Notification.permission === "granted") return os.User.PushSubscription.optIn();
+        }).catch(function() {}).then(function() {
+          pintar();
+          if (activos()) setTimeout(cerrar, 2500);
+        });
+      });
+
+      document.getElementById("avisos-cerrar").addEventListener("click", function() {
+        cerrar();
+        try { localStorage.setItem("cc_avisos_oculto", String(Date.now())); } catch (e) {}
+      });
+
+      // Desde la app (pestaña Comprar → «Avisos») se puede abrir en cualquier momento
+      window.addEventListener("message", function(e) {
+        if (e.data && e.data.cc === "avisos") mostrar();
+      });
     })();
   </script>
 </body>
