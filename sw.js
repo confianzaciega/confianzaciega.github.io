@@ -1,7 +1,7 @@
 // Service worker de la app Confianza Ciega.
 // Guarda la pantalla de carga para que la app abra al instante;
 // los datos de la quiniela siempre se piden en directo a Google.
-const CACHE = "cc-app-v3";
+const CACHE = "cc-app-v4";
 const ARCHIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./favicon.png"];
 
 self.addEventListener("install", e => {
