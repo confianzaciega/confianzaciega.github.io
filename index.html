@@ -2,7 +2,19 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=1150">
+  <meta name="viewport" id="vista" content="width=1150">
+  <script>
+    // Instalada en el móvil (o abierta con ?app=1): versión app, a lo ancho de la pantalla.
+    // En el navegador normal se sigue viendo como la web de siempre.
+    (function() {
+      var app = /[?&]app=1/.test(location.search) ||
+        window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (app) {
+        document.getElementById("vista").setAttribute("content", "width=device-width, initial-scale=1, viewport-fit=cover");
+        document.documentElement.className = "modo-app";
+      }
+    })();
+  </script>
   <title>Confianza Ciega · Quiniela</title>
   <meta name="description" content="La peña de la quiniela Confianza Ciega: jornada, aciertos en directo, premios y clasificaciones.">
   <meta name="theme-color" content="#0B2119">
@@ -10,9 +22,11 @@
   <!-- Icono de la pestaña y del móvil («Añadir a pantalla de inicio») -->
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-title" content="Confianza Ciega">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Conf. Ciega">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
 
   <!-- Vista previa al compartir el enlace por WhatsApp -->
   <meta property="og:type" content="website">
@@ -37,6 +51,27 @@
     #cargando .sub { font: 500 24px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .35em; color: #E8C66A; }
     @keyframes enfoca { from { filter: blur(7px); } to { filter: blur(0); } }
     @media (prefers-reduced-motion: reduce) { #cargando .ciega { animation: none; } }
+    /* Pantalla de carga en la app (más pequeña) */
+    .modo-app #cargando .conf { font-size: 13px; }
+    .modo-app #cargando .ciega { font-size: 92px; margin: 8px 0 16px; }
+    .modo-app #cargando .sub { font-size: 11px; }
+    .modo-app #instalar { zoom: .42; }
+
+    /* Aviso «Instala la app» (solo en el móvil y si todavía no está instalada) */
+    #instalar { position: fixed; left: 24px; right: 24px; bottom: 30px; z-index: 10; display: none;
+      background: #0F241B; border: 2px solid #E8C66A; border-radius: 28px; padding: 26px 30px;
+      box-shadow: 0 20px 60px #000c; color: #F2EEDF; font: 500 30px/1.35 "Helvetica Neue", Arial, sans-serif; }
+    #instalar.visible { display: flex; align-items: center; gap: 26px; animation: sube .5s cubic-bezier(.2,.9,.3,1.1); }
+    #instalar img { width: 110px; height: 110px; border-radius: 24px; flex: none; }
+    #instalar .txt { flex: 1; }
+    #instalar b { color: #E8C66A; display: block; font-size: 34px; margin-bottom: 4px; }
+    #instalar .ios { display: none; }
+    #instalar.es-ios .ios { display: inline; }
+    #instalar.es-ios #boton-instalar { display: none; }
+    #boton-instalar { background: #E8C66A; color: #0B2119; border: 0; border-radius: 18px; padding: 20px 30px;
+      font: 800 30px "Helvetica Neue", Arial, sans-serif; flex: none; }
+    #cerrar-instalar { background: none; border: 0; color: #9FB8AB; font-size: 44px; padding: 0 0 0 6px; flex: none; }
+    @keyframes sube { from { transform: translateY(140%); } to { transform: none; } }
   </style>
 </head>
 <body>
@@ -50,5 +85,55 @@
           src="https://script.google.com/macros/s/AKfycbxV7fZOvRIOhOexjjoCPv6pKmlzm0MMdBPeQYBqRuTNaIto2i4wYKiIb_9SiGe1yLh5/exec"
           allow="clipboard-write; fullscreen"
           onload="this.classList.add('lista')"></iframe>
+
+  <div id="instalar" role="dialog" aria-label="Instalar la app">
+    <img src="icono-192.png" alt="">
+    <div class="txt">
+      <b>Instala la app de la peña</b>
+      <span class="otro">Tenla en tu pantalla de inicio, a pantalla completa.</span>
+      <span class="ios">Pulsa <strong>Compartir ⬆︎</strong> y luego <strong>«Añadir a pantalla de inicio»</strong>.</span>
+    </div>
+    <button type="button" id="boton-instalar">Instalar</button>
+    <button type="button" id="cerrar-instalar" aria-label="Cerrar">✕</button>
+  </div>
+
+  <script>
+    // App instalable: service worker + aviso para instalarla
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function() {});
+    }
+    (function() {
+      var aviso = document.getElementById("instalar");
+      var instalada = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      var movil = window.matchMedia("(pointer: coarse)").matches;
+      var oculto = false;
+      try { oculto = Date.now() - Number(localStorage.getItem("cc_app_oculta") || 0) < 7 * 24 * 3600 * 1000; } catch (e) {}
+      if (instalada || !movil || oculto) return;
+
+      var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var peticion = null;
+
+      function mostrar() { setTimeout(function() { aviso.classList.add("visible"); }, 4000); }
+      if (esIOS) { aviso.classList.add("es-ios"); mostrar(); }
+
+      // Android / Chrome: el navegador avisa de que se puede instalar
+      window.addEventListener("beforeinstallprompt", function(e) {
+        e.preventDefault();
+        peticion = e;
+        mostrar();
+      });
+      document.getElementById("boton-instalar").addEventListener("click", function() {
+        if (!peticion) return;
+        peticion.prompt();
+        peticion.userChoice.finally(function() { aviso.classList.remove("visible"); peticion = null; });
+      });
+      document.getElementById("cerrar-instalar").addEventListener("click", function() {
+        aviso.classList.remove("visible");
+        try { localStorage.setItem("cc_app_oculta", String(Date.now())); } catch (e) {}
+      });
+      window.addEventListener("appinstalled", function() { aviso.classList.remove("visible"); });
+    })();
+  </script>
 </body>
 </html>
